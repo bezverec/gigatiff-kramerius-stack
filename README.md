@@ -1469,12 +1469,111 @@ If small thumbnails return 500 and Kramerius logs show a GigaTIFF URL ending in
 `/full/`, make sure GigaTIFF includes the compatibility fallback for truncated
 Kramerius thumbnail URLs.
 
+## Automatic Startup and Recovery
+
+All long-running core services, including both clients, GigaTIFF and Dragonfly,
+use `restart: always`. Docker must itself be enabled at boot:
+
+```bash
+systemctl is-enabled docker
+docker compose \
+  -f docker-compose.yml -f docker-compose.clean.yml \
+  -f docker-compose.gigatiff.yml -f docker-compose.ghcr.yml ps -a
+```
+
+Earlier Compose definitions omitted the restart policy on `web-client`,
+`admin-client`, `gigatiff-server` and `gigatiff-dragonfly`. Docker defaulted these
+to `no`, leaving them stopped after a host reboot while the API was running.
+Apply the corrected definitions with `up -d --no-build`; editing a YAML file
+alone does not update an existing container's policy. For an immediate temporary
+repair, `docker update --restart always <container-name>` updates one existing
+container without recreation, but the Compose definitions must also be fixed.
+
+`always` resumes a manually stopped container when the Docker daemon next
+restarts; it does not immediately undo an intentional `docker stop`. Optional
+Dockhand and Dashy use `unless-stopped`, so explicitly stopped tools stay off
+after reboot until started again. `clean-bootstrap` and `dockhand-init` are
+one-shot jobs and deliberately retain `restart: "no"`; do not turn initialization
+jobs into restart loops. Containers only in `Created` state also need a successful
+initial start.
+
+PostgreSQL healthchecks probe the final TCP listener. Compose waits for database
+health before creating dependent services, and Keycloak has a 240-second startup
+grace period. These are Compose startup gates, not a host-boot orchestrator:
+daemon-driven restarts do not rerun Compose dependency ordering. Applications
+must reconnect/retry when dependencies are temporarily unavailable, and an
+`unhealthy` status alone does not make Docker restart a still-running process.
+Inspect health and recent logs before restarting only an affected service.
+
+Worker readiness is exposed under `/worker/api/manager/info` (ports 8084 and
+8086 by default); Process Manager lists registered workers at
+`/process-manager/api/node`. Do not reuse its `/api/profile` probe on workers:
+that route does not exist there, and the upstream exception mapper can report
+an unknown route as HTTP 500 instead of 404.
+
+The expected restart policies are covered by:
+
+```bash
+node --test scripts/tests/compose-restart.test.cjs scripts/tests/login-shortcut.test.cjs
+```
+
+The Compose test renders the combined configuration and checks all persistent
+services and one-shot exceptions. It skips only when Docker Compose is absent.
+See [Docker restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/)
+and [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-order/).
+
+The [2026-10-26 ZimaBoard deployment record](ops/deployments/2026-10-26-zimaboard.md)
+documents the in-place update, backups, actual restart policies and targeted
+automatic-recovery test. It explicitly distinguishes that test from a host reboot.
+
 ## Upgrades
 
-Treat upgrades as clean rebuilds unless you intentionally want to preserve
-runtime databases and imported documents.
+Choose explicitly between preserving an initialized runtime and creating a new,
+empty test stack. Never use the clean-install/bootstrap recipe as a blanket
+in-place upgrade of a library containing imported documents.
 
-Recommended upgrade flow:
+### In-Place GHCR Upgrade
+
+1. Read upstream migration notes and the target `versions.toml`. A database,
+   Keycloak or Solr major upgrade needs its own migration plan; a new image tag
+   is not a database migration.
+2. Back up the current `.env`, Compose files, local client configuration,
+   Kramerius configuration/Akubra settings and Solr configuration. Record running
+   image digests and the Solr document count. Preserve all data mounts and the
+   existing Compose project name.
+3. Pull the published images before the maintenance window. Compare GHCR
+   digests with `releases/<stack-version>-images.json`. Keep the old images and
+   configuration for rollback.
+4. Quiesce application writers and take checked logical backups of the
+   Kramerius, process-manager and Keycloak databases. Preserve image files,
+   Akubra data, database directories, Solr indexes and named volumes in place.
+5. Update the reviewed Compose definitions and release version variables in
+   `.env`. Do not replace working host/port settings, realm contents, users,
+   permissions or local configuration with clean-install defaults.
+6. Render and validate the combined configuration, then apply it without a build:
+
+```bash
+# Run inside the existing runtime directory, retaining its project name.
+docker compose \
+  -f docker-compose.yml -f docker-compose.clean.yml \
+  -f docker-compose.gigatiff.yml -f docker-compose.ghcr.yml config --quiet
+
+docker compose \
+  -f docker-compose.yml -f docker-compose.clean.yml \
+  -f docker-compose.gigatiff.yml -f docker-compose.ghcr.yml \
+  up -d --no-build --pull never
+```
+
+The second command assumes all target images have already been pulled. Do not
+run `clean-bootstrap`, `prepare-clean-stack.sh`, `down -v`, or a fresh realm
+initialization against this existing runtime. Validate API and client versions,
+Keycloak login, Process Manager/workers, GigaTIFF readiness and a real page image.
+Compare Solr document counts before/after, check logs, and verify the effective
+restart policy on the actual containers, not just the source YAML.
+
+### Fresh Empty Test Deployment
+
+The following recipe creates a separate runtime without existing library data:
 
 ```bash
 cd /home/bezverec/services/gigatiff-kramerius-stack-src
@@ -1516,7 +1615,8 @@ When changing Kramerius, Solr, Keycloak or admin-client versions:
 - rebuild the Buildah images,
 - republish GHCR images when the tested bundle changes,
 - run `docker compose config --quiet`,
-- run `clean-bootstrap`,
+- run `clean-bootstrap` only for a new empty deployment, or a separately
+  reviewed migration explicitly requiring it,
 - check Solr logs for schema/index incompatibilities,
 - reimport or reindex test documents if the Solr schema changed.
 

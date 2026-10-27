@@ -240,6 +240,7 @@ services:
     restart: "always"
 
   web-client:
+    restart: "always"
     build:
       context: .
       dockerfile: Dockerfile.web-client-gigatiff
@@ -256,6 +257,7 @@ services:
       - auth-shim
 
   admin-client:
+    restart: "always"
     build:
       context: ../kramerius-admin-client
       dockerfile: ${ADMIN_CLIENT_DOCKERFILE:-../gigatiff-kramerius/ops/admin-client/Dockerfile.gigatiff}

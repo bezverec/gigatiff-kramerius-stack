@@ -1,5 +1,6 @@
 services:
   gigatiff-dragonfly:
+    restart: "always"
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2
     command:
       - --cache_mode=true
@@ -12,6 +13,7 @@ services:
       - gigatiff_dragonfly_data:/data
 
   gigatiff-server:
+    restart: "always"
     build:
       context: ${GIGATIFF_SOURCE_DIR:-../gigatiff}
       args:
