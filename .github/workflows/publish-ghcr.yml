@@ -31,6 +31,10 @@ jobs:
       gigatiff_server_version: ${{ steps.versions.outputs.gigatiff_server_version }}
       source_repository: ${{ steps.versions.outputs.source_repository }}
       gigatiff_repository: ${{ steps.versions.outputs.gigatiff_repository }}
+      grok_ref: ${{ steps.versions.outputs.grok_ref }}
+      rust_image: ${{ steps.versions.outputs.rust_image }}
+      debian_image: ${{ steps.versions.outputs.debian_image }}
+      stack_revision: ${{ steps.versions.outputs.stack_revision }}
 
     steps:
       - name: Checkout stack
@@ -46,6 +50,7 @@ jobs:
           import pathlib
           import tomllib
           import os
+          import subprocess
 
           data = tomllib.loads(pathlib.Path("versions.toml").read_text(encoding="utf-8"))
           output = pathlib.Path(os.environ["GITHUB_OUTPUT"])
@@ -63,6 +68,10 @@ jobs:
               "gigatiff_server_version": data["core"]["gigatiff_server_version"],
               "source_repository": data["stack"]["repository"],
               "gigatiff_repository": data["core"]["gigatiff_repository"],
+              "grok_ref": data["build"]["grok"],
+              "rust_image": data["build"]["rust"],
+              "debian_image": data["build"]["debian"],
+              "stack_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
           }
 
           with output.open("a", encoding="utf-8") as handle:
@@ -70,10 +79,15 @@ jobs:
                   handle.write(f"{key}={value}\n")
           PY
 
+      - name: Check version lock and login regressions
+        working-directory: stack
+        run: node --test scripts/tests/*.test.cjs
+
   stack-images:
     name: Build stack images
     runs-on: ubuntu-24.04
     needs: versions
+    timeout-minutes: 30
 
     steps:
       - name: Checkout stack
@@ -108,6 +122,8 @@ jobs:
           tags: ${{ needs.versions.outputs.registry_namespace }}/${{ needs.versions.outputs.web_client_image }}:${{ needs.versions.outputs.stack_version }}
           labels: |
             org.opencontainers.image.title=GigaTIFF Kramerius Web Client
+            org.opencontainers.image.revision=${{ needs.versions.outputs.stack_revision }}
+            io.gigatiff.local-dirty=False
             org.opencontainers.image.description=GigaTIFF-branded Kramerius web client for the tested stack bundle
             org.opencontainers.image.source=${{ needs.versions.outputs.source_repository }}
             org.opencontainers.image.version=${{ needs.versions.outputs.stack_version }}
@@ -127,6 +143,8 @@ jobs:
           tags: ${{ needs.versions.outputs.registry_namespace }}/${{ needs.versions.outputs.auth_shim_image }}:${{ needs.versions.outputs.stack_version }}
           labels: |
             org.opencontainers.image.title=GigaTIFF Kramerius Auth Shim
+            org.opencontainers.image.revision=${{ needs.versions.outputs.stack_revision }}
+            io.gigatiff.local-dirty=False
             org.opencontainers.image.description=Small OAuth2 bridge for the Kramerius web client in the tested stack bundle
             org.opencontainers.image.source=${{ needs.versions.outputs.source_repository }}
             org.opencontainers.image.version=${{ needs.versions.outputs.stack_version }}
@@ -146,6 +164,8 @@ jobs:
           tags: ${{ needs.versions.outputs.registry_namespace }}/${{ needs.versions.outputs.admin_client_image }}:${{ needs.versions.outputs.stack_version }}
           labels: |
             org.opencontainers.image.title=GigaTIFF Kramerius Admin Client
+            org.opencontainers.image.revision=${{ needs.versions.outputs.stack_revision }}
+            io.gigatiff.local-dirty=False
             org.opencontainers.image.description=Kramerius admin client configured for the GigaTIFF Kramerius Stack
             org.opencontainers.image.source=${{ needs.versions.outputs.source_repository }}
             org.opencontainers.image.version=${{ needs.versions.outputs.stack_version }}
@@ -165,6 +185,8 @@ jobs:
           tags: ${{ needs.versions.outputs.registry_namespace }}/${{ needs.versions.outputs.bootstrap_image }}:${{ needs.versions.outputs.stack_version }}
           labels: |
             org.opencontainers.image.title=GigaTIFF Kramerius Bootstrap
+            org.opencontainers.image.revision=${{ needs.versions.outputs.stack_revision }}
+            io.gigatiff.local-dirty=False
             org.opencontainers.image.description=Bootstrap checks and local SQL helpers for the tested stack bundle
             org.opencontainers.image.source=${{ needs.versions.outputs.source_repository }}
             org.opencontainers.image.version=${{ needs.versions.outputs.stack_version }}
@@ -178,6 +200,7 @@ jobs:
     name: Build GigaTIFF server image
     runs-on: ubuntu-24.04
     needs: versions
+    timeout-minutes: 30
 
     steps:
       - name: Checkout GigaTIFF
@@ -213,8 +236,14 @@ jobs:
             GIGATIFF_BUILD_GROK=1
             GIGATIFF_BUILD_JOBS=2
             GIGATIFF_SERVER_FEATURES=jpeg2000-grok-ffi
+            GROK_REF=${{ needs.versions.outputs.grok_ref }}
+            RUST_IMAGE=${{ needs.versions.outputs.rust_image }}
+            DEBIAN_RUNTIME_IMAGE=${{ needs.versions.outputs.debian_image }}
           labels: |
             org.opencontainers.image.title=GigaTIFF Server
+            org.opencontainers.image.revision=${{ needs.versions.outputs.gigatiff_ref }}
+            io.gigatiff.local-dirty=False
+            io.gigatiff.grok.version=${{ needs.versions.outputs.grok_ref }}
             org.opencontainers.image.description=IIIF-compatible TIFF/BigTIFF/JPEG2000 image server
             org.opencontainers.image.source=${{ needs.versions.outputs.gigatiff_repository }}
             org.opencontainers.image.version=${{ needs.versions.outputs.gigatiff_server_version }}

@@ -1,7 +1,7 @@
 # GigaTIFF Kramerius Stack
 
 This repository contains a reproducible local or LAN test deployment for the
-GigaTIFF Kramerius Stack: Kramerius 7.2.2.4 connected to the GigaTIFF IIIF image
+GigaTIFF Kramerius Stack: Kramerius 7.2.2.5 connected to the GigaTIFF IIIF image
 server.
 
 It tracks configuration and installation scaffolding only. Runtime databases,
@@ -13,10 +13,10 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-Current published GHCR bundle:
+Current release candidate (publication follows verification):
 
 ```text
-GigaTIFF Kramerius Stack: stack-0.1.18
+GigaTIFF Kramerius Stack: stack-0.1.19
 Runtime directory:          gigatiff-kramerius
 ```
 
@@ -24,15 +24,15 @@ Compatibility matrix:
 
 ```text
 Core:
-  Kramerius API:            7.2.2.4
-  Kramerius web client v3:  3.0.35
+  Kramerius API:            7.2.2.5
+  Kramerius web client v3:  3.0.37
   Kramerius admin client:   1.6.2 (cb16f71247d34780604fcc867eb9a884279e48c6)
-  GigaTIFF server:          0.3.7 (Grok 20.4.19)
+  GigaTIFF server:          0.3.8 (Grok 20.4.25)
   Web-client auth shim:     0.1
 
 Services:
-  Curator worker:           7.2.2.4
-  Public worker:            7.2.2.4
+  Curator worker:           7.2.2.5
+  Public worker:            7.2.2.5
   Process manager:          1.5.2
   Solr:                     10.0.0
   Kramerius PostgreSQL:     18.6
@@ -57,12 +57,49 @@ Build/runtime bases:
 
 The machine-readable source of truth is `versions.toml`.
 
-The published GHCR bundle is `stack-0.1.18` with GigaTIFF `0.3.7`, built directly
+The previous published GHCR bundle is `stack-0.1.18` with GigaTIFF `0.3.7`, built directly
 on the local workstation without GitHub Actions on 2026-10-22. All five images
 were pulled successfully and verified for anonymous access, source revision
 labels, SBOM and provenance. The platform is Linux `amd64`; this is not a
 multi-architecture release. The lock pins the exact GigaTIFF image source.
 Publishing did not deploy or restart the ZimaBoard installation.
+
+`stack-0.1.19` updates the API and both workers to `7.2.2.5`, the web client
+to `3.0.37`, and the GigaTIFF server to `0.3.8` with Grok `20.4.25`.
+Database majors, Solr, authentication, optional tools and base-image versions
+are unchanged. The upstream `7.2.2.5` schema change only adds `processId` to
+the CDK `reharvest` core, which this single-library stack does not run; the
+local `search` and `kapp-sync` schema fixes remain intact. No local-index
+schema replacement or reindex is required by this update alone. CDK cache
+database settings are optional and are not enabled here. The client keeps
+the existing local configuration, terms/login bridge, branding and square
+corners; the upstream changes add no mandatory local-config fields.
+
+The GHCR workflow now passes the codec, Rust and Debian versions from
+`versions.toml` as build arguments rather than relying on Dockerfile defaults.
+The stack repository is public and uses standard Ubuntu runners: their
+compute does not consume the private-repository Actions allowance. Artifact
+and cache storage have separate limits. When Actions is unavailable, the
+documented local build/publish script remains supported.
+
+Local verification passed 67 feature-enabled GigaTIFF Linux workspace tests,
+10 stack/login/version-lock tests, 280 RGBA comparisons and 20 HTTP/config/auth
+smoke checks against a fresh empty Compose project. The browser check retained
+the Terms checkbox, disabled login until consent, a single native header login
+and square corners. The existing libtiff multi-row LZW-strip sampling issue
+was reproduced in both old and new server images and remains a documented
+limitation, not a new Grok regression. See the GigaTIFF
+[verification report](https://github.com/bezverec/gigatiff/blob/main/docs/benchmarks/2026-11-11-grok.md).
+
+When upgrading an existing runtime, preserve its endpoint/credential settings
+and explicitly set `STACK_VERSION=stack-0.1.19` and
+`GIGATIFF_SERVER_VERSION=0.3.8` in its `.env` before pulling the GHCR override.
+The new `.env.example` does not overwrite an existing runtime `.env`.
+Do not delete database volumes, Akubra data, imported documents or indexes.
+
+```powershell
+node --test scripts/tests/*.test.cjs
+```
 
 `stack-0.1.5` refreshes the GigaTIFF server image to `0.3.1`. That image builds
 Grok from upstream commit `06c96bfbc38c74d386ce27018002d3febfff8f0c`, which
