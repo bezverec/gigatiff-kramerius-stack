@@ -13,7 +13,7 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-Current release candidate (publication follows verification):
+Current published release:
 
 ```text
 GigaTIFF Kramerius Stack: stack-0.1.19
@@ -57,6 +57,15 @@ Build/runtime bases:
 
 The machine-readable source of truth is `versions.toml`.
 
+`stack-0.1.19` and GigaTIFF `0.3.8` were published through
+[GitHub Actions](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/42997301927)
+on 2026-11-11. All five images were verified for anonymous registry access,
+exact source revision labels, SPDX SBOM and SLSA provenance. Immutable index
+digests are recorded in
+[`releases/stack-0.1.19-images.json`](releases/stack-0.1.19-images.json).
+The platform is Linux `amd64`, not a multi-architecture release. Publication
+did not deploy or restart the ZimaBoard installation.
+
 The previous published GHCR bundle is `stack-0.1.18` with GigaTIFF `0.3.7`, built directly
 on the local workstation without GitHub Actions on 2026-10-22. All five images
 were pulled successfully and verified for anonymous access, source revision
@@ -90,6 +99,11 @@ and square corners. The existing libtiff multi-row LZW-strip sampling issue
 was reproduced in both old and new server images and remains a documented
 limitation, not a new Grok regression. See the GigaTIFF
 [verification report](https://github.com/bezverec/gigatiff/blob/main/docs/benchmarks/2026-11-11-grok.md).
+The server image pulled from GHCR was then tested again: all 350 PNG responses,
+280 full-image RGBA comparisons and 84 concurrent requests passed, including
+TIFF color/alpha checks. Tested old/new backend outputs were pixel-exact;
+Grok versus OpenJPEG differed by at most one RGB level, with no alpha differences.
+These are fixture-based checks, not a claim of exhaustive format coverage.
 
 When upgrading an existing runtime, preserve its endpoint/credential settings
 and explicitly set `STACK_VERSION=stack-0.1.19` and
@@ -535,24 +549,24 @@ storage images.
 The same stack can use prebuilt images from GitHub Container Registry instead
 of local Buildah images.
 
-Published image names for `stack-0.1.18`:
+Published image names for `stack-0.1.19`:
 
 ```text
-ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.18
-ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.18
-ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.18
-ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.18
-ghcr.io/bezverec/gigatiff-server:0.3.7
+ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.19
+ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.19
+ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.19
+ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.19
+ghcr.io/bezverec/gigatiff-server:0.3.8
 ```
 
 The immutable index digests and image source revisions are recorded in
-[`releases/stack-0.1.18-images.json`](releases/stack-0.1.18-images.json).
+[`releases/stack-0.1.19-images.json`](releases/stack-0.1.19-images.json).
 Use `image@sha256:...` from that manifest when pinning a deployment by digest.
 Attestation manifests may appear as `unknown/unknown` alongside the real
 `linux/amd64` manifest; they are SBOM/provenance records, not extra platforms.
 
 To publish them from GitHub Actions, run the `Publish GHCR Images` workflow or
-push a tag named like `stack-0.1.18`. The workflow reads `versions.toml`, checks
+push a tag named like `stack-0.1.19`. The workflow reads `versions.toml`, checks
 out the pinned admin client and GigaTIFF revisions, builds Linux `amd64` images,
 adds OCI metadata, and publishes SBOM/provenance attestations.
 
@@ -671,7 +685,7 @@ localhost/gigatiff-kramerius-bootstrap:clean
 gigatiff-server:local
 ```
 
-Versioned local tags use `stack-0.1.18` and server `0.3.7`, matching the GHCR
+Versioned local tags use `stack-0.1.19` and server `0.3.8`, matching the GHCR
 release versions. Logs, Buildx metadata and `images.json` live under ignored
 `.local-build/<timestamp>/`, including source revisions, dirty-worktree flags
 and image IDs. Select a subset with `-Components web-client,auth-shim`;
@@ -722,7 +736,7 @@ Reuse the configuration steps in **Default Install**, then run the prepared
 runtime with `docker-compose.clean.yml` and `up -d --no-build`. Do not use the
 GHCR override for local candidate tags: its `pull_policy: always` deliberately
 requires published images. GHCR defaults now select the verified
-`stack-0.1.18` / `0.3.7` images.
+`stack-0.1.19` / `0.3.8` images.
 
 GigaTIFF's complete Linux test suite can also run locally without exporting a
 large builder image:
