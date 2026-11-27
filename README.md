@@ -13,7 +13,7 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-Current release candidate (publication follows verification):
+Current published release:
 
 ```text
 GigaTIFF Kramerius Stack: stack-0.1.20
@@ -94,7 +94,7 @@ the previous server. Mercury's two rare single-pixel RGB deltas of two exceed
 the conservative historical-output gate, so it remains an explicit opt-in.
 See the [Grok 21 report](https://github.com/bezverec/gigatiff/blob/main/docs/benchmarks/2026-11-27-grok.md)
 for timing, memory, scope and the separate diagnostic results.
-The candidate passed 67 feature-enabled Linux workspace tests, 14 stack/helper
+The release passed 67 feature-enabled Linux workspace tests, 14 stack/helper
 tests, 26 HTTP/config/authentication checks and a five-step collection test:
 create/read in Akubra, worker-driven indexing, standalone collection visibility
 through the client search API, and deletion with index cleanup. Browser checks
@@ -113,7 +113,25 @@ during image construction. This does not change dependency versions or disable
 required install scripts; a dependency security audit remains a separate check
 and is not implied by a successful image build.
 
-`stack-0.1.19` and GigaTIFF `0.3.8` were published through
+`stack-0.1.20` and GigaTIFF `0.3.9` were published through
+[GitHub Actions](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/46011012078)
+on 2026-11-27. All five public images were verified for anonymous manifest/config
+access, exact source revision labels, SPDX SBOM and SLSA provenance. Immutable
+index digests are recorded in
+[`releases/stack-0.1.20-images.json`](releases/stack-0.1.20-images.json).
+The platform is Linux `amd64`, not a multi-architecture release. Publication
+did not deploy or restart the ZimaBoard installation.
+
+The actual published server was fetched anonymously by its verified OCI index,
+with compressed-layer and uncompressed-layer SHA-256 checks, then imported
+into Docker and tested again. All 350 PNG responses, 280 RGBA comparisons and
+84 concurrent requests passed, including TIFF RGB/alpha ground truth and
+forced-backend header checks. Classic/hybrid old/new outputs were pixel-exact;
+Grok/OpenJPEG comparisons stayed within one RGB level with no alpha differences.
+No timing measurements from this post-publication repeat replace the earlier
+local benchmark results.
+
+The previous `stack-0.1.19` and GigaTIFF `0.3.8` were published through
 [GitHub Actions](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/42997301927)
 on 2026-11-11. All five images were verified for anonymous registry access,
 exact source revision labels, SPDX SBOM and SLSA provenance. Immutable index
@@ -122,7 +140,7 @@ digests are recorded in
 The platform is Linux `amd64`, not a multi-architecture release. Publication
 did not deploy or restart the ZimaBoard installation.
 
-The previous published GHCR bundle is `stack-0.1.18` with GigaTIFF `0.3.7`, built directly
+The older GHCR bundle `stack-0.1.18` with GigaTIFF `0.3.7` was built directly
 on the local workstation without GitHub Actions on 2026-10-22. All five images
 were pulled successfully and verified for anonymous access, source revision
 labels, SBOM and provenance. The platform is Linux `amd64`; this is not a
@@ -164,7 +182,7 @@ These are fixture-based checks, not a claim of exhaustive format coverage.
 When upgrading an existing runtime, preserve its endpoint/credential settings
 and explicitly set `STACK_VERSION=stack-0.1.20` and
 `GIGATIFF_SERVER_VERSION=0.3.9` in its `.env` before pulling the GHCR override
-once the complete bundle is published.
+after reviewing the release notes and backing up the runtime.
 The new `.env.example` does not overwrite an existing runtime `.env`.
 Do not delete database volumes, Akubra data, imported documents or indexes.
 
@@ -376,7 +394,7 @@ flowchart TB
     Browser["Browser"]
     subgraph Stack["GigaTIFF Kramerius Stack"]
         Web["Web client v3 / Nginx"]
-        Admin["Admin client / Nginx"]
+        Admin["Admin client / Apache HTTPD"]
         Auth["Web-client auth shim"]
         Keycloak["Keycloak / OAuth2"]
         API["Kramerius API"]
@@ -607,24 +625,24 @@ storage images.
 The same stack can use prebuilt images from GitHub Container Registry instead
 of local Buildah images.
 
-Published image names for `stack-0.1.19`:
+Published image names for `stack-0.1.20`:
 
 ```text
-ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.19
-ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.19
-ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.19
-ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.19
-ghcr.io/bezverec/gigatiff-server:0.3.8
+ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.20
+ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.20
+ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.20
+ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.20
+ghcr.io/bezverec/gigatiff-server:0.3.9
 ```
 
 The immutable index digests and image source revisions are recorded in
-[`releases/stack-0.1.19-images.json`](releases/stack-0.1.19-images.json).
+[`releases/stack-0.1.20-images.json`](releases/stack-0.1.20-images.json).
 Use `image@sha256:...` from that manifest when pinning a deployment by digest.
 Attestation manifests may appear as `unknown/unknown` alongside the real
 `linux/amd64` manifest; they are SBOM/provenance records, not extra platforms.
 
 To publish them from GitHub Actions, run the `Publish GHCR Images` workflow or
-push a tag named like `stack-0.1.19`. The workflow reads `versions.toml`, checks
+push a tag named like `stack-0.1.20`. The workflow reads `versions.toml`, checks
 out the pinned admin client and GigaTIFF revisions, builds Linux `amd64` images,
 adds OCI metadata, and publishes SBOM/provenance attestations.
 
@@ -729,7 +747,7 @@ uncommitted candidate without pretending it is a published immutable release.
 .\scripts\build-local-images.ps1 -BuildJobs 4
 ```
 
-The script reads TOML with Python in a container, refreshes base images by
+The script reads TOML with host Python or a container fallback, refreshes base images by
 default, builds all five images and loads them into the local Docker engine.
 Without `-Publish`, it never pushes images. Neither mode creates Git tags,
 invokes Actions, prunes Docker data or changes running services. The local aliases used by `docker-compose.clean.yml`
@@ -743,7 +761,7 @@ localhost/gigatiff-kramerius-bootstrap:clean
 gigatiff-server:local
 ```
 
-Versioned local tags use `stack-0.1.19` and server `0.3.8`, matching the GHCR
+Versioned local tags use `stack-0.1.20` and server `0.3.9`, matching the GHCR
 release versions. Logs, Buildx metadata and `images.json` live under ignored
 `.local-build/<timestamp>/`, including source revisions, dirty-worktree flags
 and image IDs. Select a subset with `-Components web-client,auth-shim`;
@@ -796,7 +814,7 @@ Reuse the configuration steps in **Default Install**, then run the prepared
 runtime with `docker-compose.clean.yml` and `up -d --no-build`. Do not use the
 GHCR override for local candidate tags: its `pull_policy: always` deliberately
 requires published images. GHCR defaults now select the verified
-`stack-0.1.19` / `0.3.8` images.
+`stack-0.1.20` / `0.3.9` images.
 
 GigaTIFF's complete Linux test suite can also run locally without exporting a
 large builder image:
