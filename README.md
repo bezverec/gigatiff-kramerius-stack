@@ -1,7 +1,7 @@
 # GigaTIFF Kramerius Stack
 
 This repository contains a reproducible local or LAN test deployment for the
-GigaTIFF Kramerius Stack: Kramerius 7.2.2.5 connected to the GigaTIFF IIIF image
+GigaTIFF Kramerius Stack: Kramerius 7.2.3 connected to the GigaTIFF IIIF image
 server.
 
 It tracks configuration and installation scaffolding only. Runtime databases,
@@ -13,10 +13,10 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-Current published release:
+Current release candidate (publication follows verification):
 
 ```text
-GigaTIFF Kramerius Stack: stack-0.1.19
+GigaTIFF Kramerius Stack: stack-0.1.20
 Runtime directory:          gigatiff-kramerius
 ```
 
@@ -24,16 +24,17 @@ Compatibility matrix:
 
 ```text
 Core:
-  Kramerius API:            7.2.2.5
-  Kramerius web client v3:  3.0.37
-  Kramerius admin client:   1.6.2 (cb16f71247d34780604fcc867eb9a884279e48c6)
-  GigaTIFF server:          0.3.8 (Grok 20.4.25)
+  Kramerius API:            7.2.3
+  Kramerius web client v3:  3.0.40
+  Kramerius admin client:   1.6.3 (b989a203c4e7324350afa380059220ed1ae3f27e)
+  GigaTIFF server:          0.3.9 (Grok 21.0.0)
+  Akubra (bundled):         1.8
   Web-client auth shim:     0.1
 
 Services:
-  Curator worker:           7.2.2.5
-  Public worker:            7.2.2.5
-  Process manager:          1.5.2
+  Curator worker:           7.2.3
+  Public worker:            7.2.3
+  Process manager:          1.5.3
   Solr:                     10.0.0
   Kramerius PostgreSQL:     18.6
   Process PostgreSQL:       18.6
@@ -56,6 +57,61 @@ Build/runtime bases:
 ```
 
 The machine-readable source of truth is `versions.toml`.
+
+`stack-0.1.20` updates the API and both workers to `7.2.3`, the web client
+to `3.0.40`, the admin client to `1.6.3`, Process Manager to `1.5.3`, and the
+GigaTIFF server to `0.3.9` with Grok `21.0.0`. Database majors, Keycloak,
+optional tools and runtime/build base versions are unchanged.
+
+The upstream core now depends on Akubra `1.8` and process API `1.5.3`; use the
+matching workers and manager together. Keep existing Akubra stores and their
+configuration: this update does not move or rebuild object-store data.
+The single-library Solr `search` configuration now uses `text_ocr` as its
+default query field, following upstream issue #1373. The indexed field
+already exists, so this config-only change needs a core reload, not a reindex.
+For an existing runtime, merge the updated `search/solrconfig.xml` into the
+active config location, preserve local schema fixes and data, then reload:
+
+```bash
+curl -fsS "http://127.0.0.1:${SOLR_PORT:-8983}/solr/admin/cores?action=RELOAD&core=search&wt=json"
+```
+
+CDK collection schema changes are not installed into the single-library
+`search` core. The admin client's new CDK features are not enabled here.
+Web-client `export.publicWorkerLibraries` explicitly includes `gigatiff`,
+retaining worker-based EPUB/TXT/PDF exports for this instance; change that
+list too if changing `app.code`. `viewer.imageLoaderLimit=6` bounds concurrent
+IIIF tile requests. Upstream session-expiry and logout changes retain the
+same-origin auth shim and Terms consent flow. Nginx serves both
+`/auth/callback` and the new `/auth/logged-out` route through the SPA rather
+than forwarding the latter to the auth shim.
+Grok 21 changes its library ABI to `libgrokj2k.so.2`; the server and generated
+FFI bindings must be rebuilt together. Copying the new library into an old
+server image is not supported. The hybrid policy and explicit
+`GRK_MERCURY=0` default are retained after benchmark/quality verification.
+Classic Grok and hybrid outputs passed 280 RGBA comparisons exactly against
+the previous server. Mercury's two rare single-pixel RGB deltas of two exceed
+the conservative historical-output gate, so it remains an explicit opt-in.
+See the [Grok 21 report](https://github.com/bezverec/gigatiff/blob/main/docs/benchmarks/2026-11-27-grok.md)
+for timing, memory, scope and the separate diagnostic results.
+The candidate passed 67 feature-enabled Linux workspace tests, 14 stack/helper
+tests, 26 HTTP/config/authentication checks and a five-step collection test:
+create/read in Akubra, worker-driven indexing, standalone collection visibility
+through the client search API, and deletion with index cleanup. Browser checks
+confirmed the native header login, no duplicate shortcut, the unchecked Terms
+checkbox and disabled consent-gated button, square controls, the G favicon,
+and successful routing from `/auth/logged-out` back to the homepage. No Terms
+were accepted and no interactive browser sign-in was performed; backend token
+acceptance and OAuth redirects/errors were tested separately.
+For a Mercury comparison, use an isolated server with response caching disabled
+or a separate cache directory and shared-cache namespace. The engine environment
+flag is not itself part of response-cache keys; a cache hit does not measure
+the new decoder.
+The admin image installs its pinned lockfile with `npm ci --no-audit --no-fund`.
+Automatic advisory lookups caused excessive registry requests and memory use
+during image construction. This does not change dependency versions or disable
+required install scripts; a dependency security audit remains a separate check
+and is not implied by a successful image build.
 
 `stack-0.1.19` and GigaTIFF `0.3.8` were published through
 [GitHub Actions](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/42997301927)
@@ -106,8 +162,9 @@ Grok versus OpenJPEG differed by at most one RGB level, with no alpha difference
 These are fixture-based checks, not a claim of exhaustive format coverage.
 
 When upgrading an existing runtime, preserve its endpoint/credential settings
-and explicitly set `STACK_VERSION=stack-0.1.19` and
-`GIGATIFF_SERVER_VERSION=0.3.8` in its `.env` before pulling the GHCR override.
+and explicitly set `STACK_VERSION=stack-0.1.20` and
+`GIGATIFF_SERVER_VERSION=0.3.9` in its `.env` before pulling the GHCR override
+once the complete bundle is published.
 The new `.env.example` does not overwrite an existing runtime `.env`.
 Do not delete database volumes, Akubra data, imported documents or indexes.
 
@@ -291,17 +348,18 @@ for the benchmark matrix and limitations. Override the image environment with
 `GRK_MERCURY=1` only for an explicit comparison. Large masters, other coding
 modes and native-Linux load still need deployment-specific validation.
 
-PostgreSQL 18.6/14.24, Solr 10.0.0, Process Manager 1.5.2, admin client 1.6.2,
-the Czech Keycloak 22.0.11-1.10 image and Hazelcast 2.0 remain the latest releases
-in their selected distributions/compatible lines as checked on 2026-10-22.
-This does not mean Keycloak 22 is current upstream. Its replacement, together
-with the PostgreSQL 14 database migration (support ends 2026-11-12), requires a
-separate backed-up integration upgrade. Node stays on the Angular-compatible
-24 line rather than adopting an unsupported newer major.
+Infrastructure versions were last reviewed on 2026-10-22; that historical
+review is not a claim they are still the newest upstream releases. The current
+matrix at the top of this document is authoritative. Keycloak 22 is not current
+upstream, and [PostgreSQL 14 support ended on 2026-11-12](https://www.postgresql.org/support/versioning/).
+Replacing Keycloak and migrating its database requires a separate backed-up
+integration upgrade. This test bundle does not perform that migration and must
+not be treated as a production security baseline. Node stays on the
+Angular-compatible 24 line rather than adopting an unsupported newer major.
 
 ## What This Stack Starts
 
-- Kramerius 7.2.2.4 API and workers.
+- Kramerius 7.2.3 API and workers, with Process Manager 1.5.3.
 - Separate PostgreSQL databases for Kramerius, Keycloak and the process manager.
 - Solr 10 with user-managed cores.
 - Keycloak for OAuth2 authentication.
@@ -663,7 +721,7 @@ This builds Linux `amd64` containers, not desktop ZIP releases.
 
 Keep `gigatiff`, this stack checkout and `kramerius-admin-client` side by side.
 The admin checkout must be clean and match the exact ref in `versions.toml`
-(currently tag `v1.6.2`). GigaTIFF is deliberately built from the current local
+(currently tag `v1.6.3`). GigaTIFF is deliberately built from the current local
 worktree; its workspace version must match the lock. This permits testing an
 uncommitted candidate without pretending it is a published immutable release.
 
@@ -690,7 +748,9 @@ release versions. Logs, Buildx metadata and `images.json` live under ignored
 `.local-build/<timestamp>/`, including source revisions, dirty-worktree flags
 and image IDs. Select a subset with `-Components web-client,auth-shim`;
 use `-SkipPull` only when deliberately reusing already resolved base images.
-No host Python installation is required.
+The local build helper prefers host Python 3.11+ when available to read the
+TOML manifests. Otherwise it uses the Python container fallback, so no host
+Python installation is required. Windows Store aliases are not launched.
 
 ### Publish From Windows
 

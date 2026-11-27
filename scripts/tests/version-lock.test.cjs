@@ -21,6 +21,7 @@ test('Compose services and web image match the version lock', () => {
   assert.equal(services.kramerius.image, versions.core.kramerius_api_image);
   assert.equal(services.curatorWorker.image, versions.services.curator_worker);
   assert.equal(services.publicWorker.image, versions.services.public_worker);
+  assert.equal(services.processManager.image, versions.services.process_manager);
   assert.equal(read('Dockerfile.web-client-gigatiff').split(/\r?\n/)[0],
     `FROM ${versions.core.kramerius_web_client_base_image}`);
   for (const script of ['scripts/configure-endpoints.sh', 'scripts/configure-endpoints.ps1', '.env.example']) {
@@ -32,8 +33,38 @@ test('Compose services and web image match the version lock', () => {
   assert.ok(override.includes(`GIGATIFF_SERVER_VERSION:-${versions.core.gigatiff_server_version}`));
 });
 
+test('web exports target the local public worker and tile loading is bounded', () => {
+  const config = JSON.parse(read('public/local-config/config-main.json').replace(/^\uFEFF/, ''));
+  assert.ok(config.export.publicWorkerLibraries.includes(config.app.code));
+  assert.ok(Number.isInteger(config.viewer.imageLoaderLimit));
+  assert.ok(config.viewer.imageLoaderLimit > 0 && config.viewer.imageLoaderLimit <= 6);
+});
+
+test('admin image installs its exact lock without implicit registry advisory queries', () => {
+  assert.ok(read('ops/admin-client/Dockerfile.gigatiff').includes('RUN npm ci --no-audit --no-fund'));
+});
+
+test('OAuth callback and confirmed-logout routes reach the SPA, not the auth proxy', () => {
+  const nginx = read('web-client-nginx.conf');
+  for (const route of ['/auth/callback', '/auth/logged-out']) {
+    assert.ok(nginx.includes(`location = ${route} {\n        try_files /index.html =404;\n    }`)
+      || nginx.includes(`location = ${route} {\r\n        try_files /index.html =404;\r\n    }`));
+  }
+  assert.ok(nginx.includes('proxy_pass http://auth-shim:8080/auth/;'));
+});
+
+test('Solr default search field follows the Kramerius 7.2.3 OCR fix', () => {
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [
+    '-c', 'import json,xml.etree.ElementTree as E; r=E.parse("mnt/containers/solr/data/search/solrconfig.xml").getroot(); print(json.dumps([n.text for n in r.findall("initParams/lst/str[@name=\'df\']")]))',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), ['text_ocr']);
+});
+
 test('GHCR workflow propagates locked codec and base-image versions', () => {
   const workflow = read('.github/workflows/publish-ghcr.yml');
+  assert.ok(workflow.includes('EXPECTED_GIGATIFF_VERSION: ${{ needs.versions.outputs.gigatiff_server_version }}'));
+  assert.ok(workflow.includes('if actual != expected:'));
   for (const [key, output, arg] of [
     ['grok', 'grok_ref', 'GROK_REF'],
     ['rust', 'rust_image', 'RUST_IMAGE'],

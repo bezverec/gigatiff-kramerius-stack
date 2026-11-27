@@ -26,16 +26,38 @@ function Invoke-Checked {
     if ($LASTEXITCODE -ne 0) { throw "$Command failed with exit code $LASTEXITCODE" }
 }
 
-# Parse both manifests with the standard TOML parser, without requiring host Python.
+# Prefer the host parser to avoid mounting the whole workspace for two small files.
+$hostPython = Get-Command -Name python3, python -CommandType Application -ErrorAction SilentlyContinue |
+    Where-Object { $_.Source -notmatch '[\\/]WindowsApps[\\/]' } | Select-Object -First 1
+$useHostPython = $false
+if ($hostPython) {
+    try {
+        & $hostPython.Source -c "import tomllib" 2>$null
+        $useHostPython = $LASTEXITCODE -eq 0
+    } catch {
+        $useHostPython = $false
+    }
+}
+$hostParser = @'
+import json, pathlib, sys, tomllib
+versions = tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+cargo = tomllib.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8'))
+print(json.dumps({'versions': versions, 'gigatiff_version': cargo['workspace']['package']['version']}))
+'@
 $parser = @'
 import json, pathlib, tomllib
 versions = tomllib.loads(pathlib.Path('/stack/versions.toml').read_text(encoding='utf-8'))
 cargo = tomllib.loads(pathlib.Path('/gigatiff/Cargo.toml').read_text(encoding='utf-8'))
 print(json.dumps({'versions': versions, 'gigatiff_version': cargo['workspace']['package']['version']}))
 '@
-$parsed = (Invoke-Checked docker @("run", "--rm", "--mount", "type=bind,source=$root,target=/stack,readonly",
-    "--mount", "type=bind,source=$GigaTiffSourceDir,target=/gigatiff,readonly",
-    "python:3.15.1-alpine3.24", "python", "-c", $parser)) -join "`n" | ConvertFrom-Json
+if ($useHostPython) {
+    $parsed = (Invoke-Checked $hostPython.Source @("-c", $hostParser,
+        "$root/versions.toml", "$GigaTiffSourceDir/Cargo.toml")) -join "`n" | ConvertFrom-Json
+} else {
+    $parsed = (Invoke-Checked docker @("run", "--rm", "--mount", "type=bind,source=$root,target=/stack,readonly",
+        "--mount", "type=bind,source=$GigaTiffSourceDir,target=/gigatiff,readonly",
+        "python:3.15.1-alpine3.24", "python", "-c", $parser)) -join "`n" | ConvertFrom-Json
+}
 $versions = $parsed.versions
 if ($parsed.gigatiff_version -ne $versions.core.gigatiff_server_version) {
     throw "GigaTIFF source version does not match versions.toml"

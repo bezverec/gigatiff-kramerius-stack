@@ -59,7 +59,8 @@
                    "pdf":  true,
                    "epub":  true,
                    "txt":  true,
-                   "enrichWithAI":  false
+                   "enrichWithAI":  false,
+                   "publicWorkerLibraries":  ["gigatiff"]
                },
     "viewer":  {
                    "defaultMode":  "single",
@@ -68,6 +69,7 @@
                                           "single"
                                       ],
                    "rememberLastMode":  true,
+                   "imageLoaderLimit":  6,
                    "controls":  {
                                     "zoomIn":  true,
                                     "zoomOut":  true,

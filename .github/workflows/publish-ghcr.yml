@@ -200,7 +200,7 @@ jobs:
     name: Build GigaTIFF server image
     runs-on: ubuntu-24.04
     needs: versions
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
       - name: Checkout GigaTIFF
@@ -212,7 +212,21 @@ jobs:
 
       - name: Show GigaTIFF revision
         working-directory: gigatiff
-        run: git rev-parse HEAD
+        env:
+          EXPECTED_GIGATIFF_VERSION: ${{ needs.versions.outputs.gigatiff_server_version }}
+        run: |
+          git rev-parse HEAD
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import tomllib
+
+          actual = tomllib.loads(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+          expected = os.environ["EXPECTED_GIGATIFF_VERSION"]
+          if actual != expected:
+              raise SystemExit(f"Pinned GigaTIFF source is {actual}, expected {expected}")
+          print(f"Verified GigaTIFF source version: {actual}")
+          PY
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
