@@ -1,7 +1,7 @@
 # GigaTIFF Kramerius Stack
 
 This repository contains a reproducible local or LAN test deployment for the
-GigaTIFF Kramerius Stack: Kramerius 7.2.3 connected to the GigaTIFF IIIF image
+GigaTIFF Kramerius Stack: the Kramerius API connected to the GigaTIFF IIIF image
 server.
 
 It tracks configuration and installation scaffolding only. Runtime databases,
@@ -12,6 +12,111 @@ files, logs, caches and temporary files are intentionally ignored.
 
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
+
+### Release Preparation (2026-12-09)
+
+`versions.toml` now describes the local `stack-0.1.21` candidate:
+
+| Component | Candidate | Previous Published Bundle |
+|---|---|---|
+| Kramerius API and curator/public workers | 7.2.5 | 7.2.3 |
+| Web client v3 | 3.0.42 | 3.0.40 |
+| Admin client | 1.6.5 (`e08ec60de2a29dabe6549d132a0b8f0a25ec090f`) | 1.6.3 |
+| GigaTIFF server | 0.3.10 / Grok 21.2.0 | 0.3.9 / Grok 21.0.0 |
+
+These are local builds, not a new GHCR publication or a ZimaBoard deployment.
+The GHCR override, `.env.example` and endpoint helpers deliberately retain the
+last published `stack-0.1.20` / `0.3.9` defaults. Use the clean Compose override
+for local image aliases. For a GHCR-only installation, use a separate checkout
+of the published `stack-0.1.20` tag until this candidate is promoted. Do not mix
+its old custom images with this candidate checkout's base Compose file, which
+already selects API/workers `7.2.5`.
+`core.gigatiff_ref` pins the committed server source for publication. Deployment
+defaults are promoted only after all five uploaded images have been verified.
+Original local build reports retain their actual dirty-source identities.
+
+Database versions, Keycloak, Process Manager, optional tools and build/runtime
+base pins are unchanged. This is not a claim that those components are current
+or a supported production security baseline; the Keycloak/PostgreSQL 14 migration
+remains a separate backed-up operation.
+
+The [7.2.5 core](https://github.com/ceskaexpedice/kramerius/releases/tag/v7.2.5)
+adds asynchronous/versioned access logs and schema verification. The local
+bootstrap checks the required fields before waiting for the API, since the
+new core refuses to start if a required schema field is missing. The local
+`logs` schema adds eight upstream fields: `hrh_kramerius_client_url`,
+`hrh_kramerius_client_app`, `hrh_kramerius_client_version`,
+`hrh_kramerius_intent`, `log_format`, `stream_name`, `stream_mime`, and
+`image_kind`. `hrh_kramerius_intent` is multivalued; `log_format` is an integer.
+All three `logs`, `search` and `processing` field-name sets were checked against
+the tagged upstream common schemas, retaining our existing local fixes.
+
+For an existing runtime, back up its configuration and merge only these missing
+field definitions from `mnt/containers/solr/data/logs/conf/managed-schema` into
+its active logs schema, then reload the **logs** core. Do not overwrite an active
+managed schema or replace its indexes with an empty template. Historical log
+records will not acquire the new fields automatically; no search-index rebuild
+is required by this additive logging change. Keep the existing `text_ocr`
+search default and custom search/processing fields.
+
+```bash
+curl -fsS "http://127.0.0.1:${SOLR_PORT:-8983}/solr/admin/cores?action=RELOAD&core=logs&wt=json"
+```
+
+The [3.0.42 web client](https://github.com/ceskaexpedice/kramerius-web-client-v3/releases/tag/v3.0.42)
+adds optional `coverAndContentRule`. It stays absent here: a UI preview rule must
+match a verified backend access policy and must not imply permission to images
+that the backend still denies. Local worker export targets, the six-request tile
+limit, Terms/login/logout routing, G branding and square controls are retained.
+CDK source failover settings remain irrelevant to this single-library deployment.
+
+The [1.6.5 admin client](https://github.com/ceskaexpedice/kramerius-admin-client/releases/tag/v1.6.5)
+also includes the preceding release's Keycloak user-management UI. Existing login,
+collection and process administration do not provision its separate confidential
+service account. To enable those new Keycloak admin operations, configure
+`keycloak.admin.url`, `keycloak.admin.realm`, `keycloak.admin.clientId` and
+`keycloak.admin.secret` for a dedicated least-privilege service client. Use the
+container-reachable Keycloak URL/port, not browser loopback. Do not reuse the public
+browser client or commit a real secret into this repository.
+
+[Grok 21.2.0](https://github.com/GrokImageCompression/grok/releases/tag/v21.2.0)
+uses `libgrokj2k.so.3`; rebuild native libraries and generated Rust bindings together.
+The hybrid decoder policy and `GRK_MERCURY=0` remain unchanged. The local z2000
+experiment is excluded from the build. All five custom Linux `amd64` images
+were first built locally without Actions or registry uploads. The verified
+source is committed separately for clean publication with immutable revisions.
+Native runtime checks confirm server `0.3.10`, Grok `21.2.0` and the new ABI.
+The feature-enabled Linux workspace passed 67 tests and the stack passed 16 tests.
+An isolated empty Compose project also passed bootstrap, 34 HTTP/config/auth
+checks (including the eight active Solr log fields), and a five-step collection
+test: create/read in Akubra 1.8, indexing through Process Manager 1.5.3 and curator
+7.2.5, standalone visibility in client search, and deletion with index cleanup.
+Browser inspection confirmed one native header login, no duplicate fallback,
+the unchecked Terms checkbox and disabled consent-gated button, square login
+controls, the G favicon, and `/auth/logged-out` returning to the homepage without
+console warnings/errors. No Terms were accepted and no interactive browser
+sign-in was performed; backend admin-token acceptance and OAuth redirects/errors
+were tested separately. The temporary stack was removed afterwards without
+deleting its database volumes or changing any other deployment.
+The initial classic matrix completed 350 PNG requests and 84 matching concurrent
+outputs, but failed 50 of 280 comparisons under the strict historical
+pixel-exact policy. Differences are limited to one RGB level in three user-copy
+fixtures; all OpenJPEG-reference checks pass their one-level tolerance, with
+no alpha differences. On 2026-12-09 the owner accepted a one-level RGB tolerance
+for reviewed lossy JP2 only. The new SHA-256-bound source-profile policy passes
+all 280 comparisons, while reversible JP2, TIFF, alpha and concurrent repeatability
+remain exact. Nine unit tests exercise the policy, including rejection of mixed
+profiles, hash drift, incomplete matrices and two-level deltas. Original diagnostic
+failures remain recorded; Mercury is not accepted or enabled.
+See the [verification report](https://github.com/bezverec/gigatiff/blob/main/docs/benchmarks/2026-12-09-grok.md).
+
+For codec comparisons, disable response caching or use both a separate cache
+directory and a new Dragonfly namespace. Codec versions and `GRK_MERCURY` are
+not part of current disk-cache keys; changing only the shared-cache namespace
+does not invalidate existing disk files. Do not purge a live shared cache merely
+to run this local comparison.
+
+### Published Bundle
 
 Current published release:
 
@@ -56,7 +161,8 @@ Build/runtime bases:
   Debian snapshot:          trixie-20261020-slim
 ```
 
-The machine-readable source of truth is `versions.toml`.
+The immutable published image lock is `releases/stack-0.1.20-images.json`.
+`versions.toml` describes the next local candidate listed above.
 
 `stack-0.1.20` updates the API and both workers to `7.2.3`, the web client
 to `3.0.40`, the admin client to `1.6.3`, Process Manager to `1.5.3`, and the

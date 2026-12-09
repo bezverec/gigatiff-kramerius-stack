@@ -109,13 +109,26 @@ wait_for_postgres "Kramerius PostgreSQL" "$KRAMERIUS_DB_HOST" "$KRAMERIUS_DB_POR
 wait_for_postgres "Process PostgreSQL" "$PROCESS_DB_HOST" "$PROCESS_DB_PORT" "$PROCESS_DB_USER"
 wait_for_http "Solr" "${SOLR_URL}/admin/info/system"
 wait_for_http "Keycloak" "${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}"
-wait_for_http "Kramerius API" "$KRAMERIUS_HEALTH_URL" 150 2
+
+for core in search processing logs kapp-sync; do
+  wait_for_http "Solr ${core} schema" "${SOLR_URL}/${core}/schema/fields?wt=json"
+done
 
 require_field "search" "authors.aut.facet"
 require_field "search" "coords.is_point"
 require_field "search" "coords.bbox"
 require_field "kapp-sync" "id"
 warn_field "logs" "date"
+require_field "logs" "hrh_kramerius_client_url"
+require_field "logs" "hrh_kramerius_client_app"
+require_field "logs" "hrh_kramerius_client_version"
+require_field "logs" "hrh_kramerius_intent"
+require_field "logs" "log_format"
+require_field "logs" "stream_name"
+require_field "logs" "stream_mime"
+require_field "logs" "image_kind"
+
+wait_for_http "Kramerius API" "$KRAMERIUS_HEALTH_URL" 150 2
 
 if [ -f /ops/sql/grant-public-read.sql ]; then
   log "applying public read SQL helper"

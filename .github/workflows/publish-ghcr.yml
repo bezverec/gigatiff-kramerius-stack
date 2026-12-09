@@ -228,6 +228,10 @@ jobs:
           print(f"Verified GigaTIFF source version: {actual}")
           PY
 
+      - name: Check lossy-only JP2 quality policy
+        working-directory: gigatiff
+        run: python3 -m unittest discover -s scripts/tests -p test_jp2_quality.py
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 

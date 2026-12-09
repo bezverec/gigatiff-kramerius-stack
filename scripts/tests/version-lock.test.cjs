@@ -11,6 +11,13 @@ const parsed = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [
 assert.equal(parsed.status, 0, parsed.stderr);
 const versions = JSON.parse(parsed.stdout);
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const publishedLocks = fs.readdirSync(path.join(root, 'releases'))
+  .filter(name => /^stack-\d+\.\d+\.\d+-images\.json$/.test(name))
+  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+const published = JSON.parse(read(`releases/${publishedLocks.at(-1)}`));
+const publishedServer = published.images.find(image => image.image.startsWith('ghcr.io/bezverec/gigatiff-server:'));
+assert.ok(publishedServer, 'Published release must identify its server image');
+const publishedServerVersion = publishedServer.image.split(':').at(-1);
 
 test('Compose services and web image match the version lock', () => {
   const result = spawnSync('docker', ['compose', '-f', 'docker-compose.yml', '-f',
@@ -25,12 +32,38 @@ test('Compose services and web image match the version lock', () => {
   assert.equal(read('Dockerfile.web-client-gigatiff').split(/\r?\n/)[0],
     `FROM ${versions.core.kramerius_web_client_base_image}`);
   for (const script of ['scripts/configure-endpoints.sh', 'scripts/configure-endpoints.ps1', '.env.example']) {
-    assert.ok(read(script).includes(`STACK_VERSION=${versions.stack.version}`), script);
-    assert.ok(read(script).includes(`GIGATIFF_SERVER_VERSION=${versions.core.gigatiff_server_version}`), script);
+    assert.ok(read(script).includes(`STACK_VERSION=${published.stack_version}`), script);
+    assert.ok(read(script).includes(`GIGATIFF_SERVER_VERSION=${publishedServerVersion}`), script);
   }
   const override = read('docker-compose.ghcr.yml');
-  assert.ok(override.includes(`STACK_VERSION:-${versions.stack.version}`));
-  assert.ok(override.includes(`GIGATIFF_SERVER_VERSION:-${versions.core.gigatiff_server_version}`));
+  assert.ok(override.includes(`STACK_VERSION:-${published.stack_version}`));
+  assert.ok(override.includes(`GIGATIFF_SERVER_VERSION:-${publishedServerVersion}`));
+});
+
+test('new cover/content preview rule is not enabled without a matching backend policy', () => {
+  const config = JSON.parse(read('public/local-config/config-main.json').replace(/^\uFEFF/, ''));
+  assert.equal(config.coverAndContentRule, undefined);
+});
+
+test('statistics schema includes typed Kramerius 7.2.5 access-log fields', () => {
+  const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [
+    '-c', 'import json,xml.etree.ElementTree as E; r=E.parse("mnt/containers/solr/data/logs/conf/managed-schema").getroot(); print(json.dumps({n.attrib["name"]: n.attrib for n in r.findall("field")}))',
+  ], { cwd: root, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const fields = JSON.parse(result.stdout);
+  const bootstrap = read('ops/bootstrap/bootstrap.sh');
+  for (const name of ['hrh_kramerius_client_url', 'hrh_kramerius_client_app',
+    'hrh_kramerius_client_version', 'hrh_kramerius_intent', 'log_format',
+    'stream_name', 'stream_mime', 'image_kind']) {
+    assert.equal(fields[name].type, name === 'log_format' ? 'int' : 'string', name);
+    assert.equal(fields[name].multiValued, name === 'hrh_kramerius_intent' ? 'true' : 'false', name);
+    assert.ok(bootstrap.includes(`require_field "logs" "${name}"`), name);
+    assert.ok(bootstrap.indexOf(`require_field "logs" "${name}"`) <
+      bootstrap.indexOf('wait_for_http "Kramerius API"'), 'Check schema before waiting for a core that refuses to start without it');
+    for (const attribute of ['indexed', 'stored', 'docValues']) {
+      assert.equal(fields[name][attribute], 'true', `${name}.${attribute}`);
+    }
+  }
 });
 
 test('web exports target the local public worker and tile loading is bounded', () => {

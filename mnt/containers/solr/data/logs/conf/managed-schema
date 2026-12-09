@@ -107,6 +107,14 @@
   <field name="db_version" type="string" indexed="true" stored="true"/>
   <field name="evaluated_map" type="string" indexed="true" stored="true"/>
   <field name="hrh_kramerius_client" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="hrh_kramerius_client_url" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="hrh_kramerius_client_app" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="hrh_kramerius_client_version" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="hrh_kramerius_intent" type="string" docValues="true" multiValued="true" indexed="true" stored="true"/>
+  <field name="log_format" type="int" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="stream_name" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="stream_mime" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
+  <field name="image_kind" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
   <field name="hrh_referer" type="string" docValues="true" multiValued="false" indexed="true" stored="true"/>
   <field name="id" type="string" indexed="true" stored="true"/>
   <field name="id_ccnb" type="string" docValues="true" multiValued="true" indexed="true" stored="true"/>
