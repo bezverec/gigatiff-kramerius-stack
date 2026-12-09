@@ -13,29 +13,33 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-### Release Preparation (2026-12-09)
+### Current Release (2026-12-09)
 
-`versions.toml` now describes the local `stack-0.1.21` candidate:
+`versions.toml` describes the published `stack-0.1.21` bundle:
 
-| Component | Candidate | Previous Published Bundle |
+| Component | Current | Previous Published Bundle |
 |---|---|---|
 | Kramerius API and curator/public workers | 7.2.5 | 7.2.3 |
 | Web client v3 | 3.0.42 | 3.0.40 |
 | Admin client | 1.6.5 (`e08ec60de2a29dabe6549d132a0b8f0a25ec090f`) | 1.6.3 |
 | GigaTIFF server | 0.3.10 / Grok 21.2.0 | 0.3.9 / Grok 21.0.0 |
 
-These are local builds, not a new GHCR publication or a ZimaBoard deployment.
-The GHCR override, `.env.example` and endpoint helpers deliberately retain the
-last published `stack-0.1.20` / `0.3.9` defaults. Use the clean Compose override
-for local image aliases. For a GHCR-only installation, use a separate checkout
-of the published `stack-0.1.20` tag until this candidate is promoted. Do not mix
-its old custom images with this candidate checkout's base Compose file, which
-already selects API/workers `7.2.5`.
-`core.gigatiff_ref` pins the committed server source for publication. Deployment
-defaults are promoted only after all five uploaded images have been verified.
-Original local build reports retain their actual dirty-source identities.
+All five public Linux `amd64` images were published by
+[GitHub Actions](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/48296591414)
+and verified for anonymous access, exact source revision labels, SPDX SBOM and
+SLSA provenance. The [immutable image lock](releases/stack-0.1.21-images.json)
+records their OCI index digests. The GHCR override, `.env.example` and endpoint
+helpers now select `stack-0.1.21` / server `0.3.10`.
+The release tag remains at stack source `b973131ab003bd7a0db1fe6fddf372ec17a77f74`;
+the server image source is `c2cce6b29d4ef9263579c50a8fdba20e94892d5e`.
+Later documentation/default-promotion commits do not move that tag.
 
-Database versions, Keycloak, Process Manager, optional tools and build/runtime
+ZimaBoard was upgraded in place after backups and the published-artifact repeat.
+All 728 indexed PIDs were preserved; databases, Solr, Keycloak and optional tools
+were not restarted. See the [deployment record](ops/deployments/2026-12-09-zimaboard.md)
+for the additive schema migration, cache isolation, verification and backup scope.
+
+Database versions, Keycloak, optional tools and build/runtime
 base pins are unchanged. This is not a claim that those components are current
 or a supported production security baseline; the Keycloak/PostgreSQL 14 migration
 remains a separate backed-up operation.
@@ -58,6 +62,13 @@ managed schema or replace its indexes with an empty template. Historical log
 records will not acquire the new fields automatically; no search-index rebuild
 is required by this additive logging change. Keep the existing `text_ocr`
 search default and custom search/processing fields.
+
+If the Schema API reports `Unable to persist managed schema`, inspect the bind
+mount's ownership first. On the existing ZimaBoard runtime the deployment user
+owns the schema, not the Solr container UID. The backed-up file was therefore
+updated additively by its owner and the core reloaded; no recursive ownership
+change or replacement with the clean-install schema was necessary. Check all
+eight live field definitions after reload, not merely the HTTP reload status.
 
 ```bash
 curl -fsS "http://127.0.0.1:${SOLR_PORT:-8983}/solr/admin/cores?action=RELOAD&core=logs&wt=json"
@@ -108,6 +119,10 @@ all 280 comparisons, while reversible JP2, TIFF, alpha and concurrent repeatabil
 remain exact. Nine unit tests exercise the policy, including rejection of mixed
 profiles, hash drift, incomplete matrices and two-level deltas. Original diagnostic
 failures remain recorded; Mercury is not accepted or enabled.
+The actual published `0.3.10` artifact then passed the full repeat: 350 PNG
+responses, 280 policy-qualified RGBA comparisons and 84 exact concurrent outputs.
+Layer and configuration SHA-256 values were checked before importing that image
+for testing. This quality-only repeat does not replace the earlier local timings.
 See the [verification report](https://github.com/bezverec/gigatiff/blob/main/docs/benchmarks/2026-12-09-grok.md).
 
 For codec comparisons, disable response caching or use both a separate cache
@@ -121,7 +136,7 @@ to run this local comparison.
 Current published release:
 
 ```text
-GigaTIFF Kramerius Stack: stack-0.1.20
+GigaTIFF Kramerius Stack: stack-0.1.21
 Runtime directory:          gigatiff-kramerius
 ```
 
@@ -129,16 +144,16 @@ Compatibility matrix:
 
 ```text
 Core:
-  Kramerius API:            7.2.3
-  Kramerius web client v3:  3.0.40
-  Kramerius admin client:   1.6.3 (b989a203c4e7324350afa380059220ed1ae3f27e)
-  GigaTIFF server:          0.3.9 (Grok 21.0.0)
+  Kramerius API:            7.2.5
+  Kramerius web client v3:  3.0.42
+  Kramerius admin client:   1.6.5 (e08ec60de2a29dabe6549d132a0b8f0a25ec090f)
+  GigaTIFF server:          0.3.10 (Grok 21.2.0)
   Akubra (bundled):         1.8
   Web-client auth shim:     0.1
 
 Services:
-  Curator worker:           7.2.3
-  Public worker:            7.2.3
+  Curator worker:           7.2.5
+  Public worker:            7.2.5
   Process manager:          1.5.3
   Solr:                     10.0.0
   Kramerius PostgreSQL:     18.6
@@ -161,8 +176,10 @@ Build/runtime bases:
   Debian snapshot:          trixie-20261020-slim
 ```
 
-The immutable published image lock is `releases/stack-0.1.20-images.json`.
-`versions.toml` describes the next local candidate listed above.
+The immutable published image lock is `releases/stack-0.1.21-images.json`.
+`versions.toml` describes the same tested bundle.
+
+### Previous Release (2026-11-27)
 
 `stack-0.1.20` updates the API and both workers to `7.2.3`, the web client
 to `3.0.40`, the admin client to `1.6.3`, Process Manager to `1.5.3`, and the
@@ -286,8 +303,8 @@ Grok versus OpenJPEG differed by at most one RGB level, with no alpha difference
 These are fixture-based checks, not a claim of exhaustive format coverage.
 
 When upgrading an existing runtime, preserve its endpoint/credential settings
-and explicitly set `STACK_VERSION=stack-0.1.20` and
-`GIGATIFF_SERVER_VERSION=0.3.9` in its `.env` before pulling the GHCR override
+and explicitly set `STACK_VERSION=stack-0.1.21` and
+`GIGATIFF_SERVER_VERSION=0.3.10` in its `.env` before pulling the GHCR override
 after reviewing the release notes and backing up the runtime.
 The new `.env.example` does not overwrite an existing runtime `.env`.
 Do not delete database volumes, Akubra data, imported documents or indexes.
@@ -731,24 +748,24 @@ storage images.
 The same stack can use prebuilt images from GitHub Container Registry instead
 of local Buildah images.
 
-Published image names for `stack-0.1.20`:
+Published image names for `stack-0.1.21`:
 
 ```text
-ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.20
-ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.20
-ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.20
-ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.20
-ghcr.io/bezverec/gigatiff-server:0.3.9
+ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.21
+ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.21
+ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.21
+ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.21
+ghcr.io/bezverec/gigatiff-server:0.3.10
 ```
 
 The immutable index digests and image source revisions are recorded in
-[`releases/stack-0.1.20-images.json`](releases/stack-0.1.20-images.json).
+[`releases/stack-0.1.21-images.json`](releases/stack-0.1.21-images.json).
 Use `image@sha256:...` from that manifest when pinning a deployment by digest.
 Attestation manifests may appear as `unknown/unknown` alongside the real
 `linux/amd64` manifest; they are SBOM/provenance records, not extra platforms.
 
 To publish them from GitHub Actions, run the `Publish GHCR Images` workflow or
-push a tag named like `stack-0.1.20`. The workflow reads `versions.toml`, checks
+push a tag named like `stack-0.1.21`. The workflow reads `versions.toml`, checks
 out the pinned admin client and GigaTIFF revisions, builds Linux `amd64` images,
 adds OCI metadata, and publishes SBOM/provenance attestations.
 
@@ -867,7 +884,7 @@ localhost/gigatiff-kramerius-bootstrap:clean
 gigatiff-server:local
 ```
 
-Versioned local tags use `stack-0.1.20` and server `0.3.9`, matching the GHCR
+Versioned local tags use `stack-0.1.21` and server `0.3.10`, matching the GHCR
 release versions. Logs, Buildx metadata and `images.json` live under ignored
 `.local-build/<timestamp>/`, including source revisions, dirty-worktree flags
 and image IDs. Select a subset with `-Components web-client,auth-shim`;
@@ -920,7 +937,7 @@ Reuse the configuration steps in **Default Install**, then run the prepared
 runtime with `docker-compose.clean.yml` and `up -d --no-build`. Do not use the
 GHCR override for local candidate tags: its `pull_policy: always` deliberately
 requires published images. GHCR defaults now select the verified
-`stack-0.1.20` / `0.3.9` images.
+`stack-0.1.21` / `0.3.10` images.
 
 GigaTIFF's complete Linux test suite can also run locally without exporting a
 large builder image:
@@ -1124,7 +1141,7 @@ The integrated GigaTIFF compose uses:
 
 - Dragonfly response cache.
 - `jpeg2000-grok-ffi` server feature.
-- cache namespace `gigatiff-server-response-v12-jp2-auto-fix`.
+- cache namespace `gigatiff-server-response-v13-grok21.2.0-classic`.
 - OpenJPEG FFI for full-resolution JP2 tiles and Grok FFI for reduced JP2 tiles.
 
 Check readiness:
@@ -1760,6 +1777,8 @@ and [Compose startup ordering](https://docs.docker.com/compose/how-tos/startup-o
 The [2026-10-26 ZimaBoard deployment record](ops/deployments/2026-10-26-zimaboard.md)
 documents the in-place update, backups, actual restart policies and targeted
 automatic-recovery test. It explicitly distinguishes that test from a host reboot.
+The [2026-12-09 update](ops/deployments/2026-12-09-zimaboard.md) verifies all 18
+running stack/tool containers and their restart policies without rebooting the host.
 
 ## Upgrades
 

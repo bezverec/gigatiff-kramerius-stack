@@ -1,0 +1,20 @@
+{
+  "stack_version": "stack-0.1.21",
+  "published_date": "2026-12-09",
+  "platform": "linux/amd64",
+  "workflow_run": "https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/48296591414",
+  "stack_image_source_revision": "b973131ab003bd7a0db1fe6fddf372ec17a77f74",
+  "gigatiff_image_source_revision": "c2cce6b29d4ef9263579c50a8fdba20e94892d5e",
+  "admin_upstream_revision": "e08ec60de2a29dabe6549d132a0b8f0a25ec090f",
+  "sbom": true,
+  "provenance": true,
+  "anonymous_pull_verified": true,
+  "quality_policy": "jp2-lossy-rgb1-v1",
+  "images": [
+    {"image":"ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.21","digest":"sha256:13749aae22602ae7d03583be719517f08ac05ca38d1d7d3241d6ca43db8568ab"},
+    {"image":"ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.21","digest":"sha256:e38a0693100b047ee90ed9046156cc84eaccf9dc78588f87273172d78c19ee07"},
+    {"image":"ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.21","digest":"sha256:34ed38df7e82dee3a32d7eced1f9f0967cbdc6ce8a8b81b78d106ae3e27ee301"},
+    {"image":"ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.21","digest":"sha256:cd6f998ae065470d22385caf7441a7d7d0d0628de6dcf7347c575392d9a33f56"},
+    {"image":"ghcr.io/bezverec/gigatiff-server:0.3.10","digest":"sha256:76fc0242475f077c689a27ded2d5d464e9a579b67c936f6420954602a0deaebe","environment":{"GRK_MERCURY":"0"}}
+  ]
+}
