@@ -1,11 +1,29 @@
-# ZimaBoard: local stack-0.1.22 (2026-12-21)
+# ZimaBoard: stack-0.1.22 (2026-12-21)
 
-This was an in-place LAN deployment. No GHCR tag was created or replaced.
+This in-place LAN deployment first used local builds, then the verified GHCR images.
 The runtime and Compose project remain `kramerius-test-clean`. Existing LAN
 ports, Akubra storage, library settings, accounts and access policies were kept.
 Dockhand and Dashy are separate optional tools and were not upgraded.
 
-## Images
+## Published Images
+
+The [publication workflow](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/50752539439)
+published all five images. The [verified image lock](../../releases/stack-0.1.22-images.json)
+records their exact source revisions and OCI index digests. All five images
+were pulled and verified on ZimaBoard. Only web, admin, auth shim and GigaTIFF
+were recreated. The bootstrap image was not run against existing data.
+The other 14 containers retained their IDs and start times during this switch.
+
+The published server passed the same 350 PNG, 280 RGBA and 84 concurrency
+checks as the local build, with no historical mismatches. Six uncached requests
+on a loopback-only server also matched the local build byte for byte. All 26
+live checks passed again after switching to GHCR, including the real page,
+authentication and all 728 indexed PIDs. The runtime now uses the standard
+GHCR override with `STACK_VERSION=stack-0.1.22` and `GIGATIFF_SERVER_VERSION=0.3.11`.
+The pre-switch environment and override are in the private backup's
+`before-ghcr/` subdirectory. Do not mix them with a different image set.
+
+## Initial Local Images
 
 The two new Linux amd64 images were transferred via Docker save/load and
 selected locally with `pull_policy: never` in the runtime GHCR override.
@@ -16,12 +34,8 @@ These are local Docker IDs, not public registry references:
 | `localhost/gigatiff-kramerius-web-client:stack-0.1.22` | `sha256:e449f0a4485587407b1e2461e910e577cd714417132477c194708b9a4137044f` |
 | `localhost/gigatiff-server:0.3.11` | `sha256:785a621c9485dd36aac6356810d9007bbcba84412c8485dca4bebce9c733c4a0` |
 
-Rebuild from the local sources before using these names on another machine.
-Use the web Dockerfile with the stack checkout as context and GigaTIFF's
-Dockerfile with the server checkout as context. The existing admin and auth
-images remain on the verified stack-0.1.21 release. The runtime override must
-be preserved until a future publication replaces the two local references.
-Do not set a global unpublished GHCR stack tag or rerun clean bootstrap.
+These names refer to the first phase only. At that point admin and auth
+still used stack-0.1.21. For a new installation use the published images above.
 
 ## Maintenance
 

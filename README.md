@@ -13,13 +13,17 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-### Local Stack (2026-12-21)
+### Current Release (2026-12-21)
 
-`versions.toml` describes **stack-0.1.22**, tested locally and deployed on
-ZimaBoard. It is not a GHCR publication. The last published bundle is
-`stack-0.1.21` / server `0.3.10`. For that exact GHCR-only setup use the
-previous release checkout with those version variables, not the new Compose
-base. Existing GHCR defaults deliberately reference published images only.
+`versions.toml` describes **stack-0.1.22**, published on GHCR and deployed
+on ZimaBoard. The [publication workflow](https://github.com/bezverec/gigatiff-kramerius-stack/actions/runs/50752539439)
+built five public Linux amd64 images. Their [OCI index digests](releases/stack-0.1.22-images.json),
+source revisions, SPDX SBOM and SLSA provenance were verified anonymously.
+The source tag stays at `643c87c3ac420b2681af04136edb53c845b37c9d`.
+Use the post-publication defaults on main or, when using the source tag, set
+`STACK_VERSION=stack-0.1.22`, `GIGATIFF_SERVER_VERSION=0.3.11` and
+`GIGATIFF_CACHE_NAMESPACE=gigatiff-server-response-v14-grok22.1.0-classic`
+explicitly. Isolate old disk responses as well when changing codec versions.
 
 | Component | Deployed version |
 |---|---|
@@ -40,7 +44,7 @@ See the [deployment notes](ops/deployments/2026-12-21-zimaboard.md) for image
 identities, backup scope and checks. The legacy Keycloak database still needs
 a separate major-version migration.
 
-### Last Published Release (2026-12-09)
+### Previous Release (2026-12-09)
 
 The release tag's `versions.toml` describes the published `stack-0.1.21` bundle:
 
@@ -56,7 +60,7 @@ All five public Linux `amd64` images were published by
 and verified for anonymous access, exact source revision labels, SPDX SBOM and
 SLSA provenance. The [immutable image lock](releases/stack-0.1.21-images.json)
 records their OCI index digests. The GHCR override, `.env.example` and endpoint
-helpers now select `stack-0.1.21` / server `0.3.10`.
+helpers at that time selected `stack-0.1.21` / server `0.3.10`.
 The release tag remains at stack source `b973131ab003bd7a0db1fe6fddf372ec17a77f74`;
 the server image source is `c2cce6b29d4ef9263579c50a8fdba20e94892d5e`.
 Later documentation/default-promotion commits do not move that tag.
@@ -163,7 +167,7 @@ to run this local comparison.
 Current published release:
 
 ```text
-GigaTIFF Kramerius Stack: stack-0.1.21
+GigaTIFF Kramerius Stack: stack-0.1.22
 Runtime directory:          gigatiff-kramerius
 ```
 
@@ -172,9 +176,9 @@ Compatibility matrix:
 ```text
 Core:
   Kramerius API:            7.2.5
-  Kramerius web client v3:  3.0.42
+  Kramerius web client v3:  3.0.43
   Kramerius admin client:   1.6.5 (e08ec60de2a29dabe6549d132a0b8f0a25ec090f)
-  GigaTIFF server:          0.3.10 (Grok 21.2.0)
+  GigaTIFF server:          0.3.11 (Grok 22.1.0)
   Akubra (bundled):         1.8
   Web-client auth shim:     0.1
 
@@ -182,13 +186,13 @@ Services:
   Curator worker:           7.2.5
   Public worker:            7.2.5
   Process manager:          1.5.3
-  Solr:                     10.0.0
-  Kramerius PostgreSQL:     18.6
-  Process PostgreSQL:       18.6
-  Keycloak PostgreSQL:      14.24
+  Solr:                     10.1.0
+  Kramerius PostgreSQL:     18.7
+  Process PostgreSQL:       18.7
+  Keycloak PostgreSQL:      14.25
   Keycloak:                 22.0.11-1.10
-  Dragonfly:                2.0.2
-  Memcached:                1.6.45 (Debian Trixie)
+  Dragonfly:                2.2.1
+  Memcached:                1.6.47 (Debian Trixie)
   Hazelcast locks server:   2.0
 
 Optional tools:
@@ -203,7 +207,7 @@ Build/runtime bases:
   Debian snapshot:          trixie-20261020-slim
 ```
 
-The immutable published image lock is `releases/stack-0.1.21-images.json`.
+The immutable published image lock is `releases/stack-0.1.22-images.json`.
 The release tag's `versions.toml` describes the same tested bundle.
 
 ### Previous Release (2026-11-27)
@@ -330,8 +334,8 @@ Grok versus OpenJPEG differed by at most one RGB level, with no alpha difference
 These are fixture-based checks, not a claim of exhaustive format coverage.
 
 When upgrading an existing runtime, preserve its endpoint/credential settings
-and explicitly set `STACK_VERSION=stack-0.1.21` and
-`GIGATIFF_SERVER_VERSION=0.3.10` in its `.env` before pulling the GHCR override
+and explicitly set `STACK_VERSION=stack-0.1.22` and
+`GIGATIFF_SERVER_VERSION=0.3.11` in its `.env` before pulling the GHCR override
 after reviewing the release notes and backing up the runtime.
 The new `.env.example` does not overwrite an existing runtime `.env`.
 Do not delete database volumes, Akubra data, imported documents or indexes.
@@ -775,24 +779,24 @@ storage images.
 The same stack can use prebuilt images from GitHub Container Registry instead
 of local Buildah images.
 
-Published image names for `stack-0.1.21`:
+Published image names for `stack-0.1.22`:
 
 ```text
-ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.21
-ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.21
-ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.21
-ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.21
-ghcr.io/bezverec/gigatiff-server:0.3.10
+ghcr.io/bezverec/gigatiff-kramerius-web-client:stack-0.1.22
+ghcr.io/bezverec/gigatiff-kramerius-auth-shim:stack-0.1.22
+ghcr.io/bezverec/gigatiff-kramerius-admin-client:stack-0.1.22
+ghcr.io/bezverec/gigatiff-kramerius-bootstrap:stack-0.1.22
+ghcr.io/bezverec/gigatiff-server:0.3.11
 ```
 
 The immutable index digests and image source revisions are recorded in
-[`releases/stack-0.1.21-images.json`](releases/stack-0.1.21-images.json).
+[`releases/stack-0.1.22-images.json`](releases/stack-0.1.22-images.json).
 Use `image@sha256:...` from that manifest when pinning a deployment by digest.
 Attestation manifests may appear as `unknown/unknown` alongside the real
 `linux/amd64` manifest; they are SBOM/provenance records, not extra platforms.
 
 To publish them from GitHub Actions, run the `Publish GHCR Images` workflow or
-push a tag named like `stack-0.1.21`. The workflow reads `versions.toml`, checks
+push a tag named like `stack-0.1.22`. The workflow reads `versions.toml`, checks
 out the pinned admin client and GigaTIFF revisions, builds Linux `amd64` images,
 adds OCI metadata, and publishes SBOM/provenance attestations.
 
@@ -964,7 +968,7 @@ Reuse the configuration steps in **Default Install**, then run the prepared
 runtime with `docker-compose.clean.yml` and `up -d --no-build`. Do not use the
 GHCR override for local candidate tags: its `pull_policy: always` deliberately
 requires published images. GHCR defaults now select the verified
-`stack-0.1.21` / `0.3.10` images.
+`stack-0.1.22` / `0.3.11` images.
 
 GigaTIFF's complete Linux test suite can also run locally without exporting a
 large builder image:
@@ -1168,7 +1172,7 @@ The integrated GigaTIFF compose uses:
 
 - Dragonfly response cache.
 - `jpeg2000-grok-ffi` server feature.
-- cache namespace `gigatiff-server-response-v13-grok21.2.0-classic`.
+- cache namespace `gigatiff-server-response-v14-grok22.1.0-classic`.
 - OpenJPEG FFI for full-resolution JP2 tiles and Grok FFI for reduced JP2 tiles.
 
 Check readiness:

@@ -30,7 +30,7 @@ services:
       - --dragonfly-url
       - redis://gigatiff-dragonfly:6379/
       - --cache-namespace
-      - ${GIGATIFF_CACHE_NAMESPACE:-gigatiff-server-response-v13-grok21.2.0-classic}
+      - ${GIGATIFF_CACHE_NAMESPACE:-gigatiff-server-response-v14-grok22.1.0-classic}
       - --cache-max-mb
       - "4096"
       - --max-concurrent-renders
