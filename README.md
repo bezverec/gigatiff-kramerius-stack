@@ -13,9 +13,36 @@ files, logs, caches and temporary files are intentionally ignored.
 Stack version means a tested integration bundle. Component versions keep their
 own upstream meaning.
 
-### Current Release (2026-12-09)
+### Local Stack (2026-12-21)
 
-`versions.toml` describes the published `stack-0.1.21` bundle:
+`versions.toml` describes **stack-0.1.22**, tested locally and deployed on
+ZimaBoard. It is not a GHCR publication. The last published bundle is
+`stack-0.1.21` / server `0.3.10`. For that exact GHCR-only setup use the
+previous release checkout with those version variables, not the new Compose
+base. Existing GHCR defaults deliberately reference published images only.
+
+| Component | Deployed version |
+|---|---|
+| Kramerius API, curator and public workers | 7.2.5 |
+| Web / admin client | 3.0.43 / 1.6.5 |
+| Process Manager / Akubra | 1.5.3 / 1.8 |
+| GigaTIFF / Grok | 0.3.11 / 22.1.0, hybrid auto, GRK_MERCURY=0 |
+| Solr | 10.1.0 |
+| Kramerius and process PostgreSQL | 18.7 |
+| Keycloak / its PostgreSQL | 22.0.11-1.10 / 14.25 |
+| Dragonfly / Memcached | 2.2.1 / 1.6.47-trixie |
+
+The [web client](https://github.com/ceskaexpedice/kramerius-web-client-v3/releases/tag/v3.0.43)
+adds optional homepage section anchors and changes the upstream registry URL.
+No replacement of the local library configuration is required. Rebuild both
+Grok and GigaTIFF for the new native ABI; do not swap a shared library in place.
+See the [deployment notes](ops/deployments/2026-12-21-zimaboard.md) for image
+identities, backup scope and checks. The legacy Keycloak database still needs
+a separate major-version migration.
+
+### Last Published Release (2026-12-09)
+
+The release tag's `versions.toml` describes the published `stack-0.1.21` bundle:
 
 | Component | Current | Previous Published Bundle |
 |---|---|---|
@@ -177,7 +204,7 @@ Build/runtime bases:
 ```
 
 The immutable published image lock is `releases/stack-0.1.21-images.json`.
-`versions.toml` describes the same tested bundle.
+The release tag's `versions.toml` describes the same tested bundle.
 
 ### Previous Release (2026-11-27)
 
@@ -884,7 +911,7 @@ localhost/gigatiff-kramerius-bootstrap:clean
 gigatiff-server:local
 ```
 
-Versioned local tags use `stack-0.1.21` and server `0.3.10`, matching the GHCR
+Versioned local tags follow `versions.toml` and may be ahead of the GHCR
 release versions. Logs, Buildx metadata and `images.json` live under ignored
 `.local-build/<timestamp>/`, including source revisions, dirty-worktree flags
 and image IDs. Select a subset with `-Components web-client,auth-shim`;

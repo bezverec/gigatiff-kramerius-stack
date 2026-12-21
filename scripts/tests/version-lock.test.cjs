@@ -29,6 +29,12 @@ test('Compose services and web image match the version lock', () => {
   assert.equal(services.curatorWorker.image, versions.services.curator_worker);
   assert.equal(services.publicWorker.image, versions.services.public_worker);
   assert.equal(services.processManager.image, versions.services.process_manager);
+  assert.equal(services.krameriusPostgres.image, versions.services.postgresql);
+  assert.equal(services.processPostgres.image, versions.services.postgresql);
+  assert.equal(services.keycloakPostgres_eduid.image, versions.services.keycloak_postgresql);
+  assert.equal(services.solr.image, versions.services.solr);
+  assert.equal(services.memcached.image, versions.services.memcached);
+  assert.equal(services['gigatiff-dragonfly'].image, versions.services.dragonfly);
   assert.equal(read('Dockerfile.web-client-gigatiff').split(/\r?\n/)[0],
     `FROM ${versions.core.kramerius_web_client_base_image}`);
   for (const script of ['scripts/configure-endpoints.sh', 'scripts/configure-endpoints.ps1', '.env.example']) {

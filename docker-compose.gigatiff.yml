@@ -1,7 +1,7 @@
 services:
   gigatiff-dragonfly:
     restart: "always"
-    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1
     command:
       - --cache_mode=true
       - --maxmemory=2gb
